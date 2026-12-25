@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Árbol de Navidad 3D Interactivo</title>
+  <!-- Tailwind CSS para diseño limpio y responsivo -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuentes elegantes de Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js y OrbitControls vía CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 50% 40%, #0f4c45 0%, #072926 52%, #031211 100%);
+      color: #f8fafc;
+    }
+
+    #scene-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #scene-canvas:active {
+      cursor: grabbing;
+    }
+    .font-festive {
+      font-family: 'Great Vibes', cursive;
+    }
+
+    .glass-panel {
+      background: rgba(6, 32, 29, 0.58);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(253, 224, 71, 0.25);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .glow-text {
+      text-shadow:
+        0 0 10px rgba(255, 220, 120, 0.85),
+        0 0 24px rgba(251, 191, 36, 0.55),
+        0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translate(-50%, 0px); }
+      50% { transform: translate(-50%, -6px); }
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.03); opacity: 1; }
+    }
+    .float-slow {
+      animation: floatSlow 3.5s ease-in-out infinite;
+    }
+
+    .pulse-soft {
+      animation: pulseSoft 2.6s ease-in-out infinite;
+    }
+
+    /* Animación de entrada del modal de regalo */
+    .modal-enter {
+      animation: modalPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes modalPop {
+      0% { opacity: 0; transform: scale(0.84) translateY(16px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Lienzo 3D -->
+  <canvas id="scene-canvas"></canvas>
+  <!-- Mensaje flotante justo arriba de la estrella -->
+  <div id="star-message" class="pointer-events-none fixed top-4 sm:top-6 left-1/2 -translate-x-1/2 z-20 text-center w-[92%] max-w-2xl float-slow transition-opacity duration-700">
+    <h1 class="font-festive text-4xl sm:text-5xl md:text-6xl text-amber-200 glow-text leading-tight">
+      Quiero desearte una feliz Navidad
+    </h1>
+    <p class="text-[11px] sm:text-xs tracking-[0.22em] uppercase text-emerald-100/80 mt-1">
+      Un pequeño detalle lleno de buenos deseos
+    </p>
+  </div>
+
+  <!-- Letrero lateral elegante: "Presiona cada regalo" -->
+  <div class="fixed left-3 sm:left-5 bottom-24 sm:bottom-1/2 sm:translate-y-1/2 z-20 max-w-[185px] sm:max-w-[210px] pointer-events-none">
+    <div class="glass-panel rounded-2xl p-3 sm:p-4 pulse-soft">
+      <div class="flex items-center gap-2 text-amber-300 font-semibold text-xs sm:text-sm">
+        <span class="text-base sm:text-lg">🎁</span>
+        <span>Presiona cada regalo</span>
+      </div>
+      <p class="text-[11px] sm:text-xs text-emerald-100/85 mt-1.5 leading-relaxed">
+        Gira el árbol en 3D con tu mouse o dedo, acércate y toca los regalos para descubrir tu mensaje.
+      </p>
+    </div>
+  </div>
+  <!-- Panel inferior de controles: Audio y Repetir animación -->
+  <div class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-xl flex flex-col items-center gap-1.5">
+    <div class="flex flex-wrap items-center justify-center gap-2">
+      <!-- Botón único de audio navideño en bucle -->
+      <button id="audio-toggle-btn" class="glass-panel hover:bg-emerald-900/70 transition rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-amber-100 flex items-center gap-2 cursor-pointer">
+        <span id="audio-icon">🎵</span>
+        <span id="audio-label">Audio navideño</span>
+      </button>
+
+      <!-- Botón para repetir animación de despliegue -->
+      <button id="replay-btn" class="glass-panel hover:bg-amber-500/25 transition rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-amber-200 flex items-center gap-2 cursor-pointer">
+        <span>✨</span>
+        <span>Repetir despliegue</span>
+      </button>
+    </div>
+
+    <!-- Crédito de autora del audio -->
+    <div class="text-[11px] sm:text-xs text-amber-200/90 tracking-wide drop-shadow">
+      Audio por <span class="font-semibold text-amber-100">FRANCIS🙌🤞</span>
+    </div>
+  </div>
+  <!-- Elemento de audio HTML5 en bucle infinito (loop) -->
+  <!-- OPCIÓN A: Puedes pegar tu link o archivo directamente aquí en src="" -->
+  <audio id="bg-audio" loop preload="auto" src=""></audio>
+  <!-- Selector oculto para cargar tu audio desde el dispositivo si AUDIO_URL está vacío -->
+  <input id="audio-file-input" type="file" accept="audio/*" class="hidden" />
+
+  <!-- Modal interactivo para mostrar el mensaje de cada regalo -->
+  <div id="gift-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="glass-panel modal-enter relative w-full max-w-md rounded-3xl p-6 text-center border border-amber-300/35">
+      <button id="close-gift-modal" aria-label="Cerrar" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-amber-100 flex items-center justify-center transition cursor-pointer">
+        ✕
+      </button>
+
+      <div id="modal-gift-badge" class="mx-auto mb-3 w-14 h-14 rounded-2xl flex items-center justify-center text-3xl shadow-lg">
+        🎁
+      </div>
+
+      <h2 id="modal-gift-title" class="font-festive text-4xl text-amber-200 glow-text">
+        Regalo
+      </h2>
+      <p id="modal-gift-message" class="mt-3 text-sm sm:text-base text-emerald-50/95 leading-relaxed">
+      </p>
+
+      <p id="modal-opened-counter" class="mt-4 text-xs text-amber-200/80">
+      </p>
+
+      <button id="modal-ok-btn" class="mt-5 px-6 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-emerald-950 font-semibold text-sm shadow-lg transition cursor-pointer">
+        ¡Gracias!
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       === SECCIÓN 1: ESCENA 3D, CÁMARA, RENDERER, LUCES Y ANIMACIÓN ===
+       ========================================================================= */
+    const canvas = document.getElementById('scene-canvas');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x06201d, 0.045);
+
+    const isNarrowScreen = window.innerWidth < 640;
+    const cam = new THREE.PerspectiveCamera(
+      45,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
+     cam.position.set(0, isNarrowScreen ? 3.8 : 3.6, isNarrowScreen ? 12.6 : 10.2);
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'default'
+      });
+    } catch (err) {
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true });
+    }
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = !isNarrowScreen;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    // Iluminación ambiental y direccional
+    const ambientLight = new THREE.AmbientLight(0xd8f3dc, 0.55);
+    scene.add(ambientLight);
+    const hemiLight = new THREE.HemisphereLight(0xffe8a3, 0x0a2f2a, 0.65);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfff1d0, 1.15);
+    dirLight.position.set(5, 10, 6);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 25;
+    scene.add(dirLight);
+
+    // Suelo nevado brillante con ShaderMaterial
+    const groundUniforms = {
+      clock: { value: 0 }
+    };
+    const groundGeo = new THREE.CircleGeometry(14, 64);
+    const groundMat = new THREE.ShaderMaterial({
+      uniforms: groundUniforms,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float clock;
+        varying vec2 vUv;
+        void main() {
+          float dist = length(vUv - 0.5) * 2.0;
+          float glow = smoothstep(1.0, 0.0, dist);
+          float shimmer = 0.03 * sin(dist * 18.0 - clock * 1.4);
+          vec3 innerCol = vec3(0.86, 0.96, 0.98);
+          vec3 outerCol = vec3(0.03, 0.14, 0.13);
+          vec3 col = mix(outerCol, innerCol, pow(glow, 1.65) + shimmer);
+          float alpha = smoothstep(1.0, 0.25, dist) * 0.95;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+      transparent: true
+    });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = 0;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Sistema de animación de despliegue (ease-out cúbico)
+    const animatedItems = [];
+
+    function ease(t) {
+      const clamped = Math.max(0, Math.min(1, t));
+      return 1 - Math.pow(1 - clamped, 3);
+    }
+
+    function registerAnimated(obj, delay, duration) {
+      obj.visible = false;
+      obj.scale.setScalar(0.001);
+      animatedItems.push({ obj, delay, duration });
+    }
+    /* =========================================================================
+       === SECCIÓN 2: SECCIÓN DE AUDIO (Pega aquí el link o archivo de audio) ===
+       ========================================================================= */
+    // OPCIÓN B: Si guardas tu audio en la misma carpeta que este HTML, escribe su nombre exacto aquí.
+    // Ejemplo: const AUDIO_URL = "WhatsApp Ptt 2026-12-24 at 7.54.09 PM.ogg";
+    const AUDIO_URL = "AUDIO.ogg";
+
+    const bgAudio = document.getElementById('bg-audio');
+    const audioFileInput = document.getElementById('audio-file-input');
+    const audioToggleBtn = document.getElementById('audio-toggle-btn');
+    const audioIcon = document.getElementById('audio-icon');
+    const audioLabel = document.getElementById('audio-label');
+
+    // Asegurar que el audio siempre se repita una y otra vez en bucle infinito
+    bgAudio.loop = true;
+
+    // Si definiste AUDIO_URL arriba, se asigna como fuente de audio de fondo
+    if (AUDIO_URL.trim() !== "") {
+      bgAudio.src = AUDIO_URL.trim();
+      bgAudio.load();
+    }
+     function updateAudioButtonUI(isPlaying) {
+      if (isPlaying) {
+        audioIcon.textContent = '🔊';
+        audioLabel.textContent = 'Audio navideño';
+        audioToggleBtn.classList.add('ring-2', 'ring-amber-300/60', 'bg-emerald-900/80');
+      } else {
+        audioIcon.textContent = '🎵';
+        audioLabel.textContent = 'Audio navideño';
+        audioToggleBtn.classList.remove('ring-2', 'ring-amber-300/60', 'bg-emerald-900/80');
+      }
+    }
+
+    // Cuando el usuario selecciona su archivo de audio desde el dispositivo
+    audioFileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const objectUrl = URL.createObjectURL(file);
+      bgAudio.src = objectUrl;
+      bgAudio.load();
+      bgAudio.play().then(() => {
+        updateAudioButtonUI(true);
+      }).catch(() => {
+        updateAudioButtonUI(false);
+      });
+    });
+     audioToggleBtn.addEventListener('click', () => {
+      // Si aún no hay ningún audio cargado, abrir el selector para elegirlo desde tu dispositivo
+      if (!bgAudio.getAttribute('src') && !bgAudio.currentSrc) {
+        audioFileInput.click();
+        return;
+      }
+
+      if (bgAudio.paused) {
+        bgAudio.play().then(() => {
+          updateAudioButtonUI(true);
+        }).catch(() => {
+          updateAudioButtonUI(false);
+        });
+      } else {
+        bgAudio.pause();
+        updateAudioButtonUI(false);
+      }
+    });
+     /* =========================================================================
+       === SECCIÓN 3: ESTRELLA Y MENSAJE SUPERIOR ===
+       ========================================================================= */
+    // El mensaje flotante superior "Quiero desearte una feliz Navidad" está en el HTML (#star-message).
+    const tree = new THREE.Group();
+    scene.add(tree);
+
+    function createStarShape(outerRadius = 0.42, innerRadius = 0.19, points = 5) {
+      const shape = new THREE.Shape();
+      for (let i = 0; i < points * 2; i++) {
+        const angle = (i * Math.PI) / points - Math.PI / 2;
+        const r = i % 2 === 0 ? outerRadius : innerRadius;
+        const x = Math.cos(angle) * r;
+        const y = Math.sin(angle) * r;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      shape.closePath();
+      return shape;
+    }
+
+    const star = new THREE.Group();
+    star.position.set(0, 5.25, 0);
+    const starGeo = new THREE.ExtrudeGeometry(createStarShape(0.42, 0.18, 5), {
+      depth: 0.14,
+      bevelEnabled: true,
+      bevelThickness: 0.05,
+      bevelSize: 0.04,
+      bevelSegments: 2
+    });
+    starGeo.center();
+
+    const starMat = new THREE.MeshStandardMaterial({
+      color: 0xffe066,
+      emissive: 0xffb703,
+      emissiveIntensity: 1.5,
+      metalness: 0.85,
+      roughness: 0.15
+    });
+
+    const starMesh = new THREE.Mesh(starGeo, starMat);
+    star.add(starMesh);
+
+    // Luz cálida en la punta de la estrella
+    const starLight = new THREE.PointLight(0xffd166, 2.2, 6.5);
+    starLight.position.set(0, 0, 0.25);
+    star.add(starLight);
+    // Halo brillante suave alrededor de la estrella
+    const starGlowGeo = new THREE.PlaneGeometry(1.8, 1.8);
+    const starGlowMat = new THREE.ShaderMaterial({
+      uniforms: { clock: { value: 0 } },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float clock;
+        varying vec2 vUv;
+        void main() {
+          float d = length(vUv - 0.5);
+          float pulse = 0.88 + 0.12 * sin(clock * 3.0);
+          float alpha = smoothstep(0.5, 0.0, d) * 0.65 * pulse;
+          gl_FragColor = vec4(1.0, 0.88, 0.48, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide
+    });
+     const starGlow = new THREE.Mesh(starGlowGeo, starGlowMat);
+    star.add(starGlow);
+
+    tree.add(star);
+    registerAnimated(star, 2.55, 0.95);
+
+
+    /* =========================================================================
+       === SECCIÓN 4: ÁRBOL DE NAVIDAD, LUCES EN ESPIRAL Y ESFERAS ===
+       ========================================================================= */
+    // Tronco del árbol
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 0.95, 16);
+    const trunkMat = new THREE.MeshStandardMaterial({
+      color: 0x4a2e1b,
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+    trunk.position.y = 0.47;
+    trunk.castShadow = true;
+    tree.add(trunk);
+    registerAnimated(trunk, 0.05, 0.55);
+     // Capas cónicas frondosas del pino navideño (se despliegan de abajo hacia arriba)
+    const layersCount = 8;
+    const treeHeight = 4.6;
+    const foliagePalette = [0x0f4d35, 0x136143, 0x0d4630, 0x166d4a];
+
+    for (let i = 0; i < layersCount; i++) {
+      const t = i / (layersCount - 1);
+      const radius = 2.35 * (1 - t * 0.72) + 0.15;
+      const height = 1.25 - t * 0.35;
+      const yPos = 0.95 + i * 0.52;
+
+      const layerGroup = new THREE.Group();
+      layerGroup.position.y = yPos;
+
+      const coneGeo = new THREE.ConeGeometry(radius, height, 28, 1);
+      const coneMat = new THREE.MeshStandardMaterial({
+        color: foliagePalette[i % foliagePalette.length],
+        roughness: 0.82,
+        metalness: 0.06,
+        flatShading: true
+      });
+      const cone = new THREE.Mesh(coneGeo, coneMat);
+      cone.castShadow = true;
+      cone.receiveShadow = true;
+      layerGroup.add(cone);
+      // Pequeñas puntas/ramas decorativas para darle volumen natural al pino
+      const branchCount = 12 - Math.floor(t * 5);
+      for (let b = 0; b < branchCount; b++) {
+        const bAngle = (b / branchCount) * Math.PI * 2 + i * 0.6;
+        const bGeo = new THREE.ConeGeometry(radius * 0.24, height * 0.52, 7);
+        const bMesh = new THREE.Mesh(bGeo, coneMat);
+        bMesh.position.set(
+          Math.cos(bAngle) * (radius * 0.66),
+          -height * 0.24,
+          Math.sin(bAngle) * (radius * 0.66)
+        );
+        bMesh.rotation.z = -Math.cos(bAngle) * 0.38;
+        bMesh.rotation.x = Math.sin(bAngle) * 0.38;
+        layerGroup.add(bMesh);
+      }
+
+      tree.add(layerGroup);
+      registerAnimated(layerGroup, 0.25 + i * 0.25, 0.8);
+    }
+    // Guirnalda de luces doradas en espiral brillante con ShaderMaterial (usa uniform clock)
+    const spiralPoints = [];
+    const spiralTurns = 5.2;
+    const spiralSamples = 180;
+    for (let i = 0; i <= spiralSamples; i++) {
+      const u = i / spiralSamples;
+      const angle = u * Math.PI * 2 * spiralTurns;
+      const r = (2.32 * (1 - u * 0.88)) + 0.08;
+      const y = 0.72 + u * 4.18;
+      spiralPoints.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+    }
+    const spiralCurve = new THREE.CatmullRomCurve3(spiralPoints);
+    const garlandGeo = new THREE.TubeGeometry(spiralCurve, 180, 0.032, 8, false);
+    const garlandMat = new THREE.ShaderMaterial({
+      uniforms: {
+        clock: { value: 0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+      uniform float clock;
+        varying vec2 vUv;
+        void main() {
+          float wave = 0.5 + 0.5 * sin(vUv.x * 95.0 - clock * 4.5);
+          vec3 baseGold = vec3(1.0, 0.72, 0.22);
+          vec3 brightGold = vec3(1.0, 0.96, 0.72);
+          vec3 col = mix(baseGold, brightGold, pow(wave, 2.0));
+          gl_FragColor = vec4(col, 0.95);
+        }
+      `,
+      transparent: true
+    });
+    const garland = new THREE.Mesh(garlandGeo, garlandMat);
+    tree.add(garland);
+    registerAnimated(garland, 0.95, 1.25);
+
+    // Lucecitas puntuales a lo largo de la espiral
+    const bulbGeo = new THREE.SphereGeometry(0.055, 10, 10);
+    const bulbCount = 58;
+    for (let i = 0; i < bulbCount; i++) {
+      const u = i / (bulbCount - 1);
+      const pos = spiralCurve.getPoint(u);
+      const bulbMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xfff3b0 : 0xffbe0b
+      });
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      bulb.position.copy(pos);
+      tree.add(bulb);
+      registerAnimated(bulb, 0.75 + u * 1.45, 0.45);
+    }
+
+    // Esferas rojas, doradas y perladas repartidas alrededor del árbol
+    const ornamentGeo = new THREE.SphereGeometry(0.13, 18, 18);
+    const ornamentMaterials = [
+      new THREE.MeshStandardMaterial({ color: 0xc1121f, metalness: 0.75, roughness: 0.18 }), // Roja
+      new THREE.MeshStandardMaterial({ color: 0xe9c46a, metalness: 0.88, roughness: 0.16 }), // Dorada
+      new THREE.MeshStandardMaterial({ color: 0xf8f9fa, metalness: 0.35, roughness: 0.22 })  // Perlada
+    ];
+
+    const ornamentCount = 34;
+    for (let i = 0; i < ornamentCount; i++) {
+      const u = (i + 0.5) / ornamentCount;
+      const heightRatio = Math.pow(u, 0.85) * 0.86;
+      const y = 0.82 + heightRatio * 3.85;
+      const radius = 2.26 * (1 - heightRatio * 0.84) + 0.04;
+      const theta = i * 2.399963; // Ángulo dorado para distribución armoniosa
+
+      const orb = new THREE.Mesh(ornamentGeo, ornamentMaterials[i % ornamentMaterials.length]);
+      orb.position.set(Math.cos(theta) * radius, y, Math.sin(theta) * radius);
+      orb.castShadow = true;
+      tree.add(orb);
+      registerAnimated(orb, 0.6 + heightRatio * 1.65, 0.55);
+    }
+    /* =========================================================================
+       === SECCIÓN 5: REGALOS INTERACTIVOS Y MENSAJES PARA AMIGOS ===
+       ========================================================================= */
+    const giftsData = [
+      {
+        title: 'Regalo 1',
+        boxColor: 0xd62828,
+        ribbonColor: 0xfcd34d,
+        badgeBg: 'linear-gradient(135deg, #d62828, #991b1b)',
+        message: 'Fuiste muy fuerte este año. Cada reto te hizo crecer y brillar más. ¡Gracias por tu amistad!'
+      },
+      {
+        title: 'Regalo 2',
+        boxColor: 0x1d4ed8,
+        ribbonColor: 0xfef08a,
+        badgeBg: 'linear-gradient(135deg, #2563eb, #1e3a8a)',
+        message: 'Se viene un año nuevo lleno de éxitos, salud y nuevas aventuras. ¡Nunca dejes de creer en ti!'
+      },
+      {
+        title: 'Regalo 3',
+        boxColor: 0x15803d,
+        ribbonColor: 0xf8fafc,
+        badgeBg: 'linear-gradient(135deg, #16a34a, #14532d)',
+        message: 'Gracias por las risas, los buenos momentos y por estar siempre ahí. ¡Tener tu amistad es el mejor regalo!'
+      },
+      {
+      title: 'Regalo 4',
+        boxColor: 0xca8a04,
+        ribbonColor: 0xef4444,
+        badgeBg: 'linear-gradient(135deg, #eab308, #a16207)',
+        message: 'Que esta Navidad te abrace con paz y que el próximo año te sorprenda con cosas maravillosas.'
+      },
+      {
+        title: 'Regalo 5',
+        boxColor: 0xf8fafc,
+        ribbonColor: 0xdc2626,
+        badgeBg: 'linear-gradient(135deg, #e2e8f0, #94a3b8)',
+        message: 'Todo esfuerzo que hiciste este año valió la pena. ¡Lo mejor apenas está por comenzar!'
+      },
+      {
+        title: 'Regalo 6',
+        boxColor: 0x7c3aed,
+        ribbonColor: 0xfde047,
+        badgeBg: 'linear-gradient(135deg, #8b5cf6, #5b21b6)',
+        message: '¡Feliz Navidad y próspero Año Nuevo! Gracias por ser una persona increíble y por tu valiosa amistad.'
+      }
+    ];
+    
+    const giftsGroup = new THREE.Group();
+    scene.add(giftsGroup);
+    const giftHitMeshes = [];
+    const openedGifts = new Set();
+
+    function createGiftBox(data, index) {
+      const gift = new THREE.Group();
+      const boxW = 0.72 + (index % 2) * 0.1;
+      const boxH = 0.56 + ((index + 1) % 2) * 0.12;
+      const boxD = 0.72 + (index % 2) * 0.08;
+
+      const boxMat = new THREE.MeshStandardMaterial({
+        color: data.boxColor,
+        roughness: 0.42,
+        metalness: 0.15
+      });
+      const ribbonMat = new THREE.MeshStandardMaterial({
+        color: data.ribbonColor,
+        roughness: 0.25,
+        metalness: 0.65,
+        emissive: data.ribbonColor,
+        emissiveIntensity: 0.15
+      });
+      const box = new THREE.Mesh(new THREE.BoxGeometry(boxW, boxH, boxD), boxMat);
+      box.position.y = boxH / 2;
+      box.castShadow = true;
+      box.receiveShadow = true;
+      gift.add(box);
+
+      // Tapa
+      const lid = new THREE.Mesh(
+        new THREE.BoxGeometry(boxW + 0.06, 0.12, boxD + 0.06),
+        boxMat
+      );
+      lid.position.y = boxH + 0.04;
+      lid.castShadow = true;
+      gift.add(lid);
+
+      // Cintas cruzadas
+      const ribbon1 = new THREE.Mesh(
+        new THREE.BoxGeometry(boxW + 0.08, boxH + 0.14, 0.12),
+        ribbonMat
+      );
+      ribbon1.position.y = (boxH + 0.08) / 2;
+      gift.add(ribbon1);
+       const ribbon2 = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, boxH + 0.14, boxD + 0.08),
+        ribbonMat
+      );
+      ribbon2.position.y = (boxH + 0.08) / 2;
+      gift.add(ribbon2);
+
+      // Moño superior
+      const bowGeo = new THREE.TorusGeometry(0.13, 0.04, 10, 20);
+      const bowL = new THREE.Mesh(bowGeo, ribbonMat);
+      bowL.position.set(-0.11, boxH + 0.18, 0);
+      bowL.rotation.y = Math.PI / 5;
+      gift.add(bowL);
+
+      const bowR = new THREE.Mesh(bowGeo, ribbonMat);
+      bowR.position.set(0.11, boxH + 0.18, 0);
+      bowR.rotation.y = -Math.PI / 5;
+      gift.add(bowR);
+
+      // Guardar referencia para Raycaster en todos los hijos del regalo
+      gift.traverse((child) => {
+        if (child.isMesh) {
+          child.userData = { giftIndex: index };
+          giftHitMeshes.push(child);
+        }
+      });
+      const angle = (index / giftsData.length) * Math.PI * 2 + 0.35;
+      const dist = 2.65;
+      gift.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+      gift.rotation.y = -angle + Math.PI / 2;
+
+      return gift;
+    }
+
+    giftsData.forEach((data, idx) => {
+      const giftObj = createGiftBox(data, idx);
+      giftsGroup.add(giftObj);
+      registerAnimated(giftObj, 2.0 + idx * 0.18, 0.65);
+    });
+
+    // Interacción con Raycaster y Modal
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+    const giftModal = document.getElementById('gift-modal');
+    const modalTitle = document.getElementById('modal-gift-title');
+    const modalMessage = document.getElementById('modal-gift-message');
+    const modalBadge = document.getElementById('modal-gift-badge');
+    const modalCounter = document.getElementById('modal-opened-counter');
+    const closeGiftModalBtn = document.getElementById('close-gift-modal');
+    const modalOkBtn = document.getElementById('modal-ok-btn');
+
+    function openGiftModal(index) {
+      const data = giftsData[index];
+      openedGifts.add(index);
+      modalTitle.textContent = data.title;
+      modalMessage.textContent = data.message;
+      modalBadge.style.background = data.badgeBg;
+      modalCounter.textContent = `Has abierto ${openedGifts.size} de ${giftsData.length} regalos`;
+      giftModal.classList.remove('hidden');
+    }
+
+    function closeGiftModal() {
+      giftModal.classList.add('hidden');
+    }
+
+    closeGiftModalBtn.addEventListener('click', closeGiftModal);
+    modalOkBtn.addEventListener('click', closeGiftModal);
+    giftModal.addEventListener('click', (e) => {
+      if (e.target === giftModal) closeGiftModal();
+    });
+     canvas.addEventListener('pointerdown', (e) => {
+      pointerDownPos.x = e.clientX;
+      pointerDownPos.y = e.clientY;
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      // Ignorar si el usuario estuvo arrastrando para girar la cámara
+      const dx = e.clientX - pointerDownPos.x;
+      const dy = e.clientY - pointerDownPos.y;
+      if (Math.hypot(dx, dy) > 8) return;
+
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, cam);
+      const intersects = raycaster.intersectObjects(giftHitMeshes, false);
+      if (intersects.length > 0) {
+        const giftIndex = intersects[0].object.userData.giftIndex;
+        openGiftModal(giftIndex);
+      }
+    });
+    /* =========================================================================
+       === SECCIÓN 6: NIEVE, CONTROLES 3D Y LOOP DE ANIMACIÓN ===
+       ========================================================================= */
+    // Controles OrbitControls (mouse y táctil) con respaldo si el CDN falla en el visor del teléfono
+    let controls;
+    const orbitTarget = new THREE.Vector3(0, 2.35, 0);
+
+    if (typeof THREE.OrbitControls === 'function') {
+      controls = new THREE.OrbitControls(cam, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.enablePan = false;
+      controls.minDistance = 4.6;
+      controls.maxDistance = 18;
+      controls.maxPolarAngle = Math.PI / 2 - 0.05;
+      controls.minPolarAngle = 0.25;
+      controls.target.copy(orbitTarget);
+      controls.update();
+    } else {
+      let dragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      const offset = cam.position.clone().sub(orbitTarget);
+      const spherical = new THREE.Spherical().setFromVector3(offset);
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+      window.addEventListener('pointerup', () => { dragging = false; });
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+        spherical.theta -= dx * 0.008;
+        spherical.phi = Math.max(0.25, Math.min(Math.PI / 2 - 0.05, spherical.phi - dy * 0.008));
+        cam.position.setFromSpherical(spherical).add(orbitTarget);
+        cam.lookAt(orbitTarget);
+      });
+      controls = { update() { cam.lookAt(orbitTarget); } };
+    }
+
+    const snowCount = isNarrowScreen ? 320 : 650;
+    const snowGeo = new THREE.BufferGeometry();
+    const snowPositions = new Float32Array(snowCount * 3);
+    const snowSpeeds = new Float32Array(snowCount);
+    for (let i = 0; i < snowCount; i++) {
+      const idx = i * 3;
+      snowPositions[idx] = (Math.random() - 0.5) * 18;
+      snowPositions[idx + 1] = Math.random() * 11.5;
+      snowPositions[idx + 2] = (Math.random() - 0.5) * 18;
+      snowSpeeds[i] = 0.014 + Math.random() * 0.022;
+    }
+
+    const attr = new THREE.BufferAttribute(snowPositions, 3);
+    snowGeo.setAttribute('position', attr);
+
+    const snowMat = new THREE.ShaderMaterial({
+      uniforms: { clock: { value: 0 } },
+      vertexShader: `
+        uniform float clock;
+        void main() {
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = (18.0 / -mvPosition.z) * (0.85 + 0.15 * sin(clock * 2.0 + position.x));
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float alpha = smoothstep(0.5, 0.05, d) * 0.9;
+          gl_FragColor = vec4(0.92, 0.98, 1.0, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false
+    });
+
+    const snow = new THREE.Points(snowGeo, snowMat);
+    scene.add(snow);
+
+    // Control de tiempo y botón para repetir la animación de despliegue
+    let startTime = performance.now() * 0.001;
+    const replayBtn = document.getElementById('replay-btn');
+    replayBtn.addEventListener('click', () => {
+      startTime = performance.now() * 0.001;
+      animatedItems.forEach(({ obj }) => {
+        obj.visible = false;
+        obj.scale.setScalar(0.001);
+      });
+    });
+
+    // Ajuste responsivo al cambiar el tamaño de la ventana
+    window.addEventListener('resize', () => {
+      cam.aspect = window.innerWidth / window.innerHeight;
+      cam.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    // Loop de animación principal siguiendo el código de la imagen de referencia
+    let animStarted = false;
+    function frame(now) {
+      const safeNow = typeof now === 'number' ? now : performance.now();
+      const time = safeNow * 0.001 - startTime;
+      const angle = time * 0.28;
+
+      // 1. Animación de despliegue de cada parte del árbol, luces, esferas, estrella y regalos
+      for (let i = 0; i < animatedItems.length; i++) {
+        const { obj, delay, duration } = animatedItems[i];
+        const age = Math.max(time - delay, 0);
+        const s = ease((time - delay) / duration);
+        obj.visible = s > 0;
+        if (s > 0 && age >= 0) {
+          obj.scale.setScalar(s);
+        }
+      }
+
+      // 2. Rotación del árbol y balanceo de la estrella
+      tree.rotation.y = angle;
+      star.rotation.y = -angle + 0.22 * Math.sin(time * 1.6);
+      // 3. Actualización de shaders con mat.uniforms.clock.value = time;
+      garlandMat.uniforms.clock.value = time;
+      groundUniforms.clock.value = time;
+      starGlowMat.uniforms.clock.value = time;
+      snowMat.uniforms.clock.value = time;
+
+      // Mantener el halo de la estrella mirando hacia la cámara
+      starGlow.lookAt(cam.position);
+
+      // 4. Actualización de las partículas de nieve
+      for (let i = 0; i < snowCount; i++) {
+        const idx = i * 3;
+        snowPositions[idx + 1] -= snowSpeeds[i];
+        snowPositions[idx] += Math.sin(time * 0.6 + i) * 0.0025;
+        if (snowPositions[idx + 1] < 0) {
+          snowPositions[idx + 1] = 11.5;
+          snowPositions[idx] = (Math.random() - 0.5) * 18;
+          snowPositions[idx + 2] = (Math.random() - 0.5) * 18;
+        }
+      }
+      attr.needsUpdate = true;
+
+      controls.update();
+      try {
+        renderer.render(scene, cam);
+      } catch (renderErr) {
+        if (!document.getElementById('webgl-fallback-msg')) {
+          const msg = document.createElement('div');
+          msg.id = 'webgl-fallback-msg';
+          msg.className = 'fixed inset-0 z-40 flex items-center justify-center p-6 text-center pointer-events-none';
+          msg.innerHTML = '<div class="glass-panel rounded-2xl p-4 text-xs text-amber-100 max-w-sm">Abre este archivo en Safari o Chrome para activar la vista 3D completa.</div>';
+          document.body.appendChild(msg);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function startAnimationLoop() {
+      if (animStarted) return;
+      animStarted = true;
+      startTime = performance.now() * 0.001;
+      requestAnimationFrame(frame);
+    }
+
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      startAnimationLoop();
+    }
+    window.addEventListener('load', startAnimationLoop);
+  </script>
+</body>
+</html>
+
+
+
